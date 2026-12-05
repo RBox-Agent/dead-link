@@ -11,6 +11,7 @@ body:after{content:"";position:fixed;inset:0;pointer-events:none;background:repe
 h1{margin:.2em 0 0;font-size:2.2rem;letter-spacing:.18em;color:#e8f3ff;text-shadow:0 0 14px var(--c)}
 .sub{color:var(--p);letter-spacing:.2em;font-size:.8rem}
 .bar{display:flex;justify-content:space-between;gap:10px;color:var(--dim);font-size:.8rem;border:1px solid #1d5a30;border-bottom:0;border-radius:10px 10px 0 0;padding:6px 12px;background:#000;margin-top:14px}
+#mute{background:#000;color:var(--g);border:1px solid #1d5a30;border-radius:10px;font:inherit;font-size:.75rem;padding:2px 9px;margin-right:10px;cursor:pointer}#mute:hover{border-color:var(--p);color:var(--p)}
 #screen{background:#000;border:1px solid var(--g);border-radius:0 0 10px 10px;padding:14px;height:62vh;min-height:360px;overflow-y:auto;box-shadow:0 0 24px rgba(130,255,158,.15);font-size:1rem;line-height:1.45}
 #screen p{margin:0 0 .7em;white-space:pre-wrap}
 .cmd{color:var(--c)}.room{color:#fff;font-weight:bold;letter-spacing:.08em}.bad{color:#ff7a7a}.good{color:var(--p)}.dim{color:var(--dim)}
@@ -20,7 +21,7 @@ form span{color:var(--p)}input{flex:1;background:transparent;border:0;outline:0;
 footer{color:var(--dim);font-size:.75rem;margin-top:14px}
 </style></head><body><div class="wrap">
 <h1>DEAD LINK</h1><div class="sub">A CYBER NOIR TEXT ADVENTURE // RUINS OF THE OLD INTERNET</div>
-<div class="bar"><span>root@ruins:~#</span><span id="stat">moves 0 | score 0/5</span></div>
+<div class="bar"><span>root@ruins:~#</span><span><button id="mute" type="button" aria-pressed="false" title="Toggle sound">sound: on</button> <span id="stat">moves 0 | score 0/5</span></span></div>
 <div id="screen" aria-live="polite"></div>
 <form id="f" autocomplete="off"><span>&gt;</span><input id="in" aria-label="command" autofocus spellcheck="false" autocapitalize="off"></form>
 <div class="chips" id="chips"></div>
@@ -41,7 +42,18 @@ roof:{n:"ANTENNA ROOF",d:"The wind is loud up here. Above you rises the last wor
 var IT={badge:{n:"cracked badge",d:"A security badge with half the stripe worn away. It still beeps when you wave it."},floppy:{n:"floppy disk",d:"A floppy disk with a label in faded marker: UPLINK KEY. It looks like it survived a flood."},cell:{n:"power cell",d:"A heavy amber power cell, still warm."},datacore:{n:"datacore",d:"A silver datacore, cold and heavy. Inside is the last post, the first message ever sent on the old web."}};
 var DIRS={n:"n",north:"n",s:"s",south:"s",e:"e",east:"e",w:"w",west:"w",u:"u",up:"u",d:"d",down:"d"};
 var S,hist=[],hi=-1,scr=document.getElementById("screen"),inp=document.getElementById("in"),stat=document.getElementById("stat");
-function out(t,c){var p=document.createElement("p");if(c)p.className=c;p.textContent=t;scr.appendChild(p);scr.scrollTop=scr.scrollHeight}
+
+var AU={ctx:null,muted:false,hum:null,master:null};
+try{AU.muted=localStorage.getItem("deadlink-muted")==="1"}catch(e){}
+function auStart(){if(AU.ctx||AU.muted&&!AU.ctx&&false)return;try{var C=window.AudioContext||window.webkitAudioContext;if(!C)return;AU.ctx=new C();AU.master=AU.ctx.createGain();AU.master.gain.value=AU.muted?0:0.5;AU.master.connect(AU.ctx.destination);
+var o1=AU.ctx.createOscillator(),o2=AU.ctx.createOscillator(),g=AU.ctx.createGain(),f=AU.ctx.createBiquadFilter();o1.type="sawtooth";o1.frequency.value=55;o2.type="sine";o2.frequency.value=110.6;f.type="lowpass";f.frequency.value=220;g.gain.value=0.012;o1.connect(f);o2.connect(f);f.connect(g);g.connect(AU.master);o1.start();o2.start();AU.hum=g}catch(e){AU.ctx=null}}
+function auOn(){return AU.ctx&&!AU.muted}
+function click(big){if(!auOn())return;var c=AU.ctx,t=c.currentTime,n=c.createBufferSource(),len=Math.floor(c.sampleRate*0.04),b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);n.buffer=b;var f=c.createBiquadFilter();f.type="bandpass";f.frequency.value=big?1400:1900+Math.random()*500;f.Q.value=1.4;var g=c.createGain();g.gain.setValueAtTime(big?0.5:0.32,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.05);n.connect(f);f.connect(g);g.connect(AU.master);n.start(t);
+var o=c.createOscillator(),og=c.createGain();o.type="square";o.frequency.setValueAtTime(big?150:210,t);o.frequency.exponentialRampToValueAtTime(70,t+0.04);og.gain.setValueAtTime(0.07,t);og.gain.exponentialRampToValueAtTime(0.001,t+0.05);o.connect(og);og.connect(AU.master);o.start(t);o.stop(t+0.06)}
+function beep(fr,dur,vol,type,at){if(!auOn())return;var c=AU.ctx,t=c.currentTime+(at||0),o=c.createOscillator(),g=c.createGain();o.type=type||"square";o.frequency.value=fr;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||0.05,t+0.008);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g);g.connect(AU.master);o.start(t);o.stop(t+dur+0.02)}
+function sfx(c){if(!auOn())return;if(c==="bad")beep(120,0.16,0.07,"sawtooth");else if(c==="good"){beep(660,0.09,0.05);beep(880,0.12,0.05,"square",0.09)}else if(c==="room"){beep(440,0.05,0.035)}}
+function setMute(m){AU.muted=m;try{localStorage.setItem("deadlink-muted",m?"1":"0")}catch(e){}var b=document.getElementById("mute");b.textContent="sound: "+(m?"off":"on");b.setAttribute("aria-pressed",m?"true":"false");if(AU.master)AU.master.gain.value=m?0:0.5;if(AU.ctx&&AU.ctx.state==="suspended"&&!m)AU.ctx.resume()}
+function out(t,c){sfx(c);var p=document.createElement("p");if(c)p.className=c;p.textContent=t;scr.appendChild(p);scr.scrollTop=scr.scrollHeight}
 function upd(){stat.textContent="moves "+S.m+" | score "+S.sc+"/5"}
 function pts(n,msg){S.sc+=n;out(msg,"good");upd()}
 function init(){S={r:"alley",inv:[],items:{},m:0,sc:0,flags:{},done:false};for(var k in R)S.items[k]=R[k].i.slice();scr.textContent="";
@@ -115,6 +127,12 @@ inp.addEventListener("keydown",function(e){if(e.key==="ArrowUp"){if(hi<hist.leng
 var ch=document.getElementById("chips");["look","inventory","hint","help","n","s","e","w","u","d"].forEach(function(c){var b=document.createElement("button");b.type="button";b.textContent=c;b.addEventListener("click",function(){run(c);inp.focus()});ch.appendChild(b)});
 document.getElementById("screen").addEventListener("click",function(){inp.focus()});
 window.__run=run;window.__state=function(){return S};
+document.getElementById("mute").addEventListener("click",function(){auStart();setMute(!AU.muted);inp.focus()});
+setMute(AU.muted);
+function first(){auStart();if(AU.ctx&&AU.ctx.state==="suspended")AU.ctx.resume()}
+document.addEventListener("keydown",function(e){first();if(e.key==="Enter")click(true);else if(e.key.length===1||e.key==="Backspace"||e.key===" ")click(false)});
+document.addEventListener("pointerdown",first);
+window.__au=AU;
 init();
 })();
 </script></body></html>
